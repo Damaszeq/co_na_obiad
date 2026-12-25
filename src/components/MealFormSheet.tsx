@@ -40,6 +40,13 @@ function parseInitialDetails(details: string): {
   return { sides, note: noteLines.join('\n') };
 }
 
+function parseSidesInput(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export function MealFormSheet({
   date,
   presets,
@@ -87,6 +94,7 @@ export function MealFormSheet({
     setSelectedPresetId(preset.id);
     setCustomTitle('');
     setSelectedSides([]);
+    setCustomSide('');
     setError(null);
   };
 
@@ -94,6 +102,20 @@ export function MealFormSheet({
     setSelectedSides((prev) =>
       prev.includes(side) ? prev.filter((s) => s !== side) : [...prev, side]
     );
+    setError(null);
+  };
+
+  const addCustomSides = (raw: string) => {
+    const parts = parseSidesInput(raw);
+    if (parts.length === 0) return;
+
+    setSelectedSides((prev) => Array.from(new Set([...prev, ...parts])));
+    setCustomSide('');
+    setError(null);
+  };
+
+  const removeSide = (side: string) => {
+    setSelectedSides((prev) => prev.filter((s) => s !== side));
     setError(null);
   };
 
@@ -106,10 +128,12 @@ export function MealFormSheet({
       return;
     }
 
+    const pendingSides = parseSidesInput(customSide);
+    const mergedSides = Array.from(new Set([...selectedSides, ...pendingSides]));
+
     const built = buildMealDetails({
       availableSides,
-      selectedSides,
-      customSide,
+      selectedSides: mergedSides,
       note,
     });
 
@@ -186,6 +210,7 @@ export function MealFormSheet({
             onClick={() => {
               setSelectedPresetId('__custom__');
               setSelectedSides([]);
+              setCustomSide('');
               setError(null);
             }}
           >
@@ -254,19 +279,54 @@ export function MealFormSheet({
           </div>
         )}
 
-        <label className="field">
-          <span className="field__label">Inny dodatek (opcjonalnie, po przecinku)</span>
-          <input
-            type="text"
-            className="input"
-            placeholder="np. kopytka, mizeria"
-            value={customSide}
-            onChange={(e) => {
-              setCustomSide(e.target.value);
-              setError(null);
-            }}
-          />
-        </label>
+        <div className="field">
+          <span className="field__label">Inny dodatek (opcjonalnie)</span>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              type="text"
+              className="input"
+              placeholder="np. kopytka, mizeria"
+              value={customSide}
+              onChange={(e) => {
+                setCustomSide(e.target.value);
+                setError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addCustomSides(customSide);
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ flexShrink: 0, minHeight: '42px' }}
+              onClick={() => addCustomSides(customSide)}
+            >
+              Dodaj
+            </button>
+          </div>
+        </div>
+
+        {selectedSides.length > 0 && (
+          <div className="field">
+            <span className="field__label">Wybrane dodatki (kliknij × aby usunąć)</span>
+            <div className="preset-list">
+              {selectedSides.map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  className="chip chip--active"
+                  onClick={() => removeSide(side)}
+                  aria-label={`Usuń dodatek ${side}`}
+                >
+                  {side} ×
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <label className="field">
           <span className="field__label">Uwagi (opcjonalnie)</span>

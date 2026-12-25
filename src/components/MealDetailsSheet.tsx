@@ -12,12 +12,24 @@ type MealDetailsSheetProps = {
 function formatUpdatedAt(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('pl-PL', {
+
+  const diffMs = Date.now() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60_000);
+
+  const formatted = new Intl.DateTimeFormat('pl-PL', {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
+
+  if (diffMin < 1) return `przed chwilą (${formatted})`;
+  if (diffMin < 60) return `${diffMin} min temu (${formatted})`;
+
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours} godz. temu (${formatted})`;
+
+  return formatted;
 }
 
 export function MealDetailsSheet({

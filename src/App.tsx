@@ -1,11 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DayCard } from './components/DayCard';
 import { MealDetailsSheet } from './components/MealDetailsSheet';
 import { MealFormSheet } from './components/MealFormSheet';
 import { WeekHeader } from './components/WeekHeader';
+import { useMealsResync } from './hooks/useMealResync';
+import { useMealsRealtime } from './hooks/useMealsRealtime';
 import { addDays, getWeekDates, getWeekStart } from './lib/dateUtils';
-import { MOCK_MEALS, MOCK_PRESETS } from './lib/mockData';
-import type { Meal, MealDraft } from './types/meal';
+import {
+  createMeal,
+  deleteMeal,
+  fetchMealPresets,
+  fetchMealsForRange,
+  updateMeal,
+} from './lib/mealsApi';
+import type { Meal, MealDraft, MealPreset } from './types/meal';
 
 type FormState = {
   date: string;
@@ -14,11 +22,24 @@ type FormState = {
 
 function App() {
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(new Date()));
-  const [meals, setMeals] = useState<Meal[]>(MOCK_MEALS);
+  const [presets, setPresets] = useState<MealPreset[]>([]);
+  const [meals, setMeals] = useState<Meal[]>([]);
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [formState, setFormState] = useState<FormState | null>(null);
 
+  const [isLoadingPresets, setIsLoadingPresets] = useState(true);
+  const [isLoadingMeals, setIsLoadingMeals] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const weekDates = useMemo(() => getWeekDates(weekStart), [weekStart]);
+  const fromIso = weekDates[0];
+  const toIso = weekDates[weekDates.length - 1];
 
   const mealsByDate = useMemo(() => {
     const map = new Map<string, Meal>();
@@ -28,28 +49,158 @@ function App() {
     return map;
   }, [meals]);
 
-  const handleSaveMeal = (draft: MealDraft, existingId?: string) => {
-    const nowIso = new Date().toISOString();
+  const loadMeals = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      if (silent) {
+        setIsSyncing(true);
+      } else {
+        setIsLoadingMeals(true);
+      }
+      setError(null);
+      try {
+        const data = await fetchMealsForRange(fromIso, toIso);
+        setMeals(data);
+        setLastSyncedAt(new Date());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Nie udało się pobrać obiadów.');
+      } finally {
+        if (silent) {
+          setIsSyncing(false);
+        } else {
+          setIsLoadingMeals(false);
+        }
+      }
+    },
+    [fromIso, toIso]
+  );
 
-    if (existingId) {
-      setMeals((prev) =>
-        prev.map((m) => (m.id === existingId ? { ...m, ...draft, updated_at: nowIso } : m))
-      );
-    } else {
-      const created: Meal = {
-        id: `m-${crypto.randomUUID()}`,
-        ...draft,
-        updated_at: nowIso,
-      };
-      setMeals((prev) => [...prev, created]);
+  const refreshPresets = useCallback(async () => {
+    try {
+      const data = await fetchMealPresets();
+      setPresets(data);
+    } catch {
+      // Cichy refresh presetów w tle
     }
+  }, []);
 
-    setFormState(null);
+  useEffect(() => {
+    const updateOnlineStatus = () => setIsOffline(!navigator.onLine);
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    return () => {
+      window.removeEventListener('online', updateOnlineStatus);
+      window.removeEventListener('offline', updateOnlineStatus);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setIsLoadingPresets(true);
+
+    fetchMealPresets()
+      .then((data) => {
+        if (!active) return;
+        setPresets(data);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Nie udało się pobrać listy dań.');
+      })
+      .finally(() => {
+        if (active) setIsLoadingPresets(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    void loadMeals();
+  }, [loadMeals]);
+
+  useMealsResync({
+    onResync: () => {
+      void loadMeals({ silent: true });
+      void refreshPresets();
+    },
+  });
+
+  const handleRealtimeInsert = useCallback((nextMeal: Meal) => {
+    setMeals((prev) => {
+      const filtered = prev.filter((m) => m.id !== nextMeal.id && m.date !== nextMeal.date);
+      return [...filtered, nextMeal];
+    });
+    setLastSyncedAt(new Date());
+  }, []);
+
+  const handleRealtimeUpdate = useCallback((nextMeal: Meal) => {
+    setMeals((prev) => {
+      const exists = prev.some((m) => m.id === nextMeal.id);
+      if (!exists) return [...prev, nextMeal];
+      return prev.map((m) => (m.id === nextMeal.id ? nextMeal : m));
+    });
+    setSelectedMeal((prev) => (prev?.id === nextMeal.id ? nextMeal : prev));
+    setLastSyncedAt(new Date());
+  }, []);
+
+  const handleRealtimeDelete = useCallback((deletedId: string) => {
+    setMeals((prev) => prev.filter((m) => m.id !== deletedId));
+    setSelectedMeal((prev) => (prev?.id === deletedId ? null : prev));
+    setLastSyncedAt(new Date());
+  }, []);
+
+  useMealsRealtime({
+    fromIso,
+    toIso,
+    onMealInsert: handleRealtimeInsert,
+    onMealUpdate: handleRealtimeUpdate,
+    onMealDelete: handleRealtimeDelete,
+    onPresetsChange: refreshPresets,
+  });
+
+  const handleSaveMeal = async (draft: MealDraft, existingId?: string) => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      if (existingId) {
+        const updated = await updateMeal(existingId, draft);
+        setMeals((prev) => prev.map((m) => (m.id === existingId ? updated : m)));
+        setSelectedMeal((prev) => (prev?.id === existingId ? updated : prev));
+      } else {
+        const created = await createMeal(draft);
+        setMeals((prev) => {
+          const withoutSameDate = prev.filter((m) => m.date !== created.date);
+          return [...withoutSameDate, created];
+        });
+      }
+      setLastSyncedAt(new Date());
+      setFormState(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zapisać obiadu.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDeleteMeal = (mealId: string) => {
-    setMeals((prev) => prev.filter((m) => m.id !== mealId));
-    setSelectedMeal(null);
+  const handleDeleteMeal = async (mealId: string) => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      await deleteMeal(mealId);
+      setMeals((prev) => prev.filter((m) => m.id !== mealId));
+      setSelectedMeal((prev) => (prev?.id === mealId ? null : prev));
+      setLastSyncedAt(new Date());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się usunąć obiadu.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -61,22 +212,62 @@ function App() {
         onGoToday={() => setWeekStart(getWeekStart(new Date()))}
       />
 
-      <section className="week-list" aria-label="Plan obiadów na tydzień">
-        {weekDates.map((date) => (
-          <DayCard
-            key={date}
-            date={date}
-            meal={mealsByDate.get(date)}
-            onSelectMeal={(meal) => setSelectedMeal(meal)}
-            onAddMeal={(targetDate) => setFormState({ date: targetDate, initialMeal: null })}
-          />
-        ))}
-      </section>
+      <div className="sync-bar" aria-live="polite">
+        <span
+          className={`sync-dot ${
+            isOffline ? 'sync-dot--offline' : isSyncing ? 'sync-dot--syncing' : 'sync-dot--ok'
+          }`}
+        />
+        <span>
+          {isOffline
+            ? 'Brak połączenia — pokazuję ostatni stan'
+            : isSyncing
+              ? 'Synchronizacja...'
+              : lastSyncedAt
+                ? `Zaktualizowano ${lastSyncedAt.toLocaleTimeString('pl-PL', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}`
+                : 'Gotowe'}
+        </span>
+      </div>
+
+      {error && (
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="error-banner__btn"
+            onClick={() => {
+              setError(null);
+              void loadMeals();
+            }}
+          >
+            Ponów
+          </button>
+        </div>
+      )}
+
+      {isLoadingMeals ? (
+        <p className="status-text">Ładowanie obiadów...</p>
+      ) : (
+        <section className="week-list" aria-label="Plan obiadów na tydzień">
+          {weekDates.map((date) => (
+            <DayCard
+              key={date}
+              date={date}
+              meal={mealsByDate.get(date)}
+              onSelectMeal={(meal) => setSelectedMeal(meal)}
+              onAddMeal={(targetDate) => setFormState({ date: targetDate, initialMeal: null })}
+            />
+          ))}
+        </section>
+      )}
 
       {selectedMeal && (
         <MealDetailsSheet
           meal={selectedMeal}
-          onClose={() => setSelectedMeal(null)}
+          onClose={() => !isSaving && setSelectedMeal(null)}
           onEdit={(meal) => {
             setSelectedMeal(null);
             setFormState({ date: meal.date, initialMeal: meal });
@@ -88,11 +279,15 @@ function App() {
       {formState && (
         <MealFormSheet
           date={formState.date}
-          presets={MOCK_PRESETS}
+          presets={presets}
           initialMeal={formState.initialMeal}
-          onClose={() => setFormState(null)}
+          onClose={() => !isSaving && setFormState(null)}
           onSave={handleSaveMeal}
         />
+      )}
+
+      {isLoadingPresets && !isLoadingMeals && (
+        <p className="status-text status-text--subtle">Ładowanie listy dań...</p>
       )}
     </main>
   );

@@ -11,15 +11,11 @@ export const FALLBACK_SIDES = [
 export function buildMealDetails(params: {
   availableSides: string[];
   selectedSides: string[];
-  customSide: string;
   note: string;
 }): { ok: true; details: string } | { ok: false; error: string } {
-  const extraSides = params.customSide
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const allSides = Array.from(new Set([...params.selectedSides, ...extraSides]));
+  const allSides = Array.from(
+    new Set(params.selectedSides.map((s) => s.trim()).filter(Boolean))
+  );
 
   // Wymuszony wybór dodatków tylko wtedy, gdy danie ma zdefiniowane opcje
   // (lub gdy korzystamy z listy zapasowej dla własnego dania).

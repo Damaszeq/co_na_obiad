@@ -1,77 +1,99 @@
-import { useEffect, useState } from 'react';
-import { supabase } from './lib/supabase';
+import { useMemo, useState } from 'react';
+import { DayCard } from './components/DayCard';
+import { MealDetailsSheet } from './components/MealDetailsSheet';
+import { MealFormSheet } from './components/MealFormSheet';
+import { WeekHeader } from './components/WeekHeader';
+import { addDays, getWeekDates, getWeekStart } from './lib/dateUtils';
+import { MOCK_MEALS, MOCK_PRESETS } from './lib/mockData';
+import type { Meal, MealDraft } from './types/meal';
 
-type Meal = {
-  id: string;
+type FormState = {
   date: string;
-  approx_time: string;
-  title: string;
-  details: string;
-  updated_by: string;
-  updated_at: string;
+  initialMeal?: Meal | null;
 };
 
 function App() {
-  const [meals, setMeals] = useState<Meal[]>([]);
-  const [status, setStatus] = useState('Łączenie...');
+  const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(new Date()));
+  const [meals, setMeals] = useState<Meal[]>(MOCK_MEALS);
+  const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+  const [formState, setFormState] = useState<FormState | null>(null);
 
-  useEffect(() => {
-    const fetchMeals = async () => {
-      const { data, error } = await supabase
-        .from('meals')
-        .select('*')
-        .order('date', { ascending: true });
+  const weekDates = useMemo(() => getWeekDates(weekStart), [weekStart]);
 
-      if (error) {
-        setStatus(`Błąd pobierania: ${error.message}`);
-        return;
-      }
+  const mealsByDate = useMemo(() => {
+    const map = new Map<string, Meal>();
+    for (const meal of meals) {
+      map.set(meal.date, meal);
+    }
+    return map;
+  }, [meals]);
 
-      setMeals(data ?? []);
-      setStatus('Połączono (nasłuchuję Realtime)');
-    };
+  const handleSaveMeal = (draft: MealDraft, existingId?: string) => {
+    const nowIso = new Date().toISOString();
 
-    fetchMeals();
+    if (existingId) {
+      setMeals((prev) =>
+        prev.map((m) => (m.id === existingId ? { ...m, ...draft, updated_at: nowIso } : m))
+      );
+    } else {
+      const created: Meal = {
+        id: `m-${crypto.randomUUID()}`,
+        ...draft,
+        updated_at: nowIso,
+      };
+      setMeals((prev) => [...prev, created]);
+    }
 
-    const channel = supabase
-      .channel('meals-changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'meals' },
-        (payload) => {
-          console.log('Zmiana Realtime:', payload);
-          fetchMeals();
-        }
-      )
-      .subscribe();
+    setFormState(null);
+  };
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  const handleDeleteMeal = (mealId: string) => {
+    setMeals((prev) => prev.filter((m) => m.id !== mealId));
+    setSelectedMeal(null);
+  };
 
   return (
     <main>
-      <h1>Co na obiad</h1>
-      <p style={{ color: 'var(--muted)', marginBottom: '16px' }}>{status}</p>
+      <WeekHeader
+        weekStart={weekStart}
+        onPrevWeek={() => setWeekStart((prev) => addDays(prev, -7))}
+        onNextWeek={() => setWeekStart((prev) => addDays(prev, 7))}
+        onGoToday={() => setWeekStart(getWeekStart(new Date()))}
+      />
 
-      <ul style={{ listStyle: 'none', display: 'grid', gap: '12px' }}>
-        {meals.map((meal) => (
-          <li
-            key={meal.id}
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '10px',
-              padding: '12px',
-            }}
-          >
-            <strong>{meal.date}</strong> · {meal.approx_time}
-            <h2 style={{ marginTop: '4px' }}>{meal.title}</h2>
-            {meal.details && <p>{meal.details}</p>}
-          </li>
+      <section className="week-list" aria-label="Plan obiadów na tydzień">
+        {weekDates.map((date) => (
+          <DayCard
+            key={date}
+            date={date}
+            meal={mealsByDate.get(date)}
+            onSelectMeal={(meal) => setSelectedMeal(meal)}
+            onAddMeal={(targetDate) => setFormState({ date: targetDate, initialMeal: null })}
+          />
         ))}
-      </ul>
+      </section>
+
+      {selectedMeal && (
+        <MealDetailsSheet
+          meal={selectedMeal}
+          onClose={() => setSelectedMeal(null)}
+          onEdit={(meal) => {
+            setSelectedMeal(null);
+            setFormState({ date: meal.date, initialMeal: meal });
+          }}
+          onDelete={handleDeleteMeal}
+        />
+      )}
+
+      {formState && (
+        <MealFormSheet
+          date={formState.date}
+          presets={MOCK_PRESETS}
+          initialMeal={formState.initialMeal}
+          onClose={() => setFormState(null)}
+          onSave={handleSaveMeal}
+        />
+      )}
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import type { Meal, MealPreset } from '../types/meal';
+import type { Meal } from '../types/meal';
 
 type UseMealsRealtimeParams = {
   fromIso: string;

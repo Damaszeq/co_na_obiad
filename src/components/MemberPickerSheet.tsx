@@ -47,7 +47,7 @@ export function MemberPickerSheet({
         </div>
 
         <p className="sheet__time">
-          Zapiszemy wybór na tym urządzeniu (podpis przy edycji i przyszłe „NIE JEM”).
+          Zapiszemy wybór na tym urządzeniu
         </p>
 
         <div className="member-list">

@@ -15,15 +15,16 @@ function parseMealDetails(details: string): { sides: string[]; note: string } {
   for (const rawLine of details.split('\n')) {
     const line = rawLine.trim();
     if (!line) continue;
-    if (line.startsWith('Dodatki:')) {
-      const parsed = line
-        .replace('Dodatki:', '')
-        .split('/')
+
+    if (/^dodatki\s*:/i.test(line)) {
+      const rawSides = line.replace(/^dodatki\s*:/i, '').trim();
+      const parsed = rawSides
+        .split(/[\/,]/)
         .map((s) => s.trim())
         .filter(Boolean);
       sides.push(...parsed);
-    } else if (line.startsWith('Uwagi:')) {
-      noteLines.push(line.replace('Uwagi:', '').trim());
+    } else if (/^uwagi\s*:/i.test(line)) {
+      noteLines.push(line.replace(/^uwagi\s*:/i, '').trim());
     } else {
       noteLines.push(line);
     }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatDayLabel } from '../lib/dateUtils';
 import { buildMealDetails, FALLBACK_SIDES } from '../lib/mealDetails';
 import type { Meal, MealDraft, MealPreset } from '../types/meal';
@@ -12,6 +12,7 @@ type MealFormSheetProps = {
 };
 
 const QUICK_TIMES = ['ok. 14:30', 'ok. 15:00', '15:30–16:00', 'ok. 17:00'];
+const LAST_AUTHOR_KEY = 'co-na-obiad:last-author';
 
 function parseInitialDetails(details: string): {
   sides: string[];
@@ -73,8 +74,23 @@ export function MealFormSheet({
   const [selectedSides, setSelectedSides] = useState<string[]>(parsed.sides);
   const [customSide, setCustomSide] = useState('');
   const [note, setNote] = useState(parsed.note);
-  const [updatedBy, setUpdatedBy] = useState(initialMeal?.updated_by ?? '');
+  const [updatedBy, setUpdatedBy] = useState(() => {
+    if (initialMeal?.updated_by) return initialMeal.updated_by;
+    try {
+      return localStorage.getItem(LAST_AUTHOR_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   const filteredPresets = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -142,13 +158,22 @@ export function MealFormSheet({
       return;
     }
 
+    const author = updatedBy.trim();
+    if (author) {
+      try {
+        localStorage.setItem(LAST_AUTHOR_KEY, author);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     onSave(
       {
         date,
         approx_time: approxTime.trim() || 'ok. 15:00',
         title: finalTitle,
         details: built.details,
-        updated_by: updatedBy.trim(),
+        updated_by: author,
       },
       initialMeal?.id
     );
@@ -258,9 +283,7 @@ export function MealFormSheet({
 
         {availableSides.length > 0 && (
           <div className="field">
-            <span className="field__label">
-              Dodatki do wyboru (wymagane)
-            </span>
+            <span className="field__label">Dodatki do wyboru (wymagane)</span>
             <div className="preset-list">
               {availableSides.map((side) => {
                 const active = selectedSides.includes(side);
@@ -281,7 +304,7 @@ export function MealFormSheet({
 
         <div className="field">
           <span className="field__label">Inny dodatek (opcjonalnie)</span>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="inline-input-row">
             <input
               type="text"
               className="input"
@@ -300,8 +323,7 @@ export function MealFormSheet({
             />
             <button
               type="button"
-              className="btn-secondary"
-              style={{ flexShrink: 0, minHeight: '42px' }}
+              className="btn-secondary inline-input-row__btn"
               onClick={() => addCustomSides(customSide)}
             >
               Dodaj
@@ -311,7 +333,9 @@ export function MealFormSheet({
 
         {selectedSides.length > 0 && (
           <div className="field">
-            <span className="field__label">Wybrane dodatki (kliknij × aby usunąć)</span>
+            <span className="field__label">
+              Wybrane dodatki ({selectedSides.length}) — kliknij × aby usunąć
+            </span>
             <div className="preset-list">
               {selectedSides.map((side) => (
                 <button

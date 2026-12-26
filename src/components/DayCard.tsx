@@ -8,11 +8,49 @@ type DayCardProps = {
   onAddMeal: (date: string) => void;
 };
 
+function parseMealDetails(details: string): { sides: string[]; note: string } {
+  const sides: string[] = [];
+  const noteLines: string[] = [];
+
+  for (const rawLine of details.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('Dodatki:')) {
+      const parsed = line
+        .replace('Dodatki:', '')
+        .split('/')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      sides.push(...parsed);
+    } else if (line.startsWith('Uwagi:')) {
+      noteLines.push(line.replace('Uwagi:', '').trim());
+    } else {
+      noteLines.push(line);
+    }
+  }
+
+  return { sides, note: noteLines.join('\n') };
+}
+
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function DayCard({ date, meal, onSelectMeal, onAddMeal }: DayCardProps) {
   const { badge, label, isToday } = formatDayLabel(date);
+  const isPast = date < getTodayIso();
+  const parsed = meal?.details ? parseMealDetails(meal.details) : null;
 
   return (
-    <article className={`day-card ${isToday ? 'day-card--today' : ''}`}>
+    <article
+      className={`day-card ${isToday ? 'day-card--today' : ''} ${
+        isPast ? 'day-card--past' : ''
+      }`}
+    >
       <div className="day-card__top">
         <div className="day-card__date-group">
           <span className="day-card__date">{label}</span>
@@ -23,9 +61,7 @@ export function DayCard({ date, meal, onSelectMeal, onAddMeal }: DayCardProps) {
           )}
         </div>
 
-        {meal && (
-          <span className="day-card__time">{meal.approx_time}</span>
-        )}
+        {meal && <span className="day-card__time">{meal.approx_time}</span>}
       </div>
 
       {meal ? (
@@ -35,9 +71,18 @@ export function DayCard({ date, meal, onSelectMeal, onAddMeal }: DayCardProps) {
           onClick={() => onSelectMeal(meal)}
         >
           <h2 className="day-card__title">{meal.title}</h2>
-          {meal.details && (
-            <p className="day-card__details">{meal.details}</p>
+
+          {parsed && parsed.sides.length > 0 && (
+            <div className="day-card__sides">
+              {parsed.sides.map((side) => (
+                <span key={side} className="side-pill">
+                  {side}
+                </span>
+              ))}
+            </div>
           )}
+
+          {parsed?.note && <p className="day-card__details">{parsed.note}</p>}
         </button>
       ) : (
         <button

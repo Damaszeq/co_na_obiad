@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DayCard } from './components/DayCard';
 import { MealDetailsSheet } from './components/MealDetailsSheet';
 import { MealFormSheet } from './components/MealFormSheet';
+import { MemberPickerSheet } from './components/MemberPickerSheet';
 import { WeekHeader } from './components/WeekHeader';
 import { useMealsResync } from './hooks/useMealResync';
 import { useMealsRealtime } from './hooks/useMealsRealtime';
+import { useMemberName } from './hooks/useMemberName';
 import { addDays, getWeekDates, getWeekStart } from './lib/dateUtils';
 import {
   createMeal,
@@ -21,6 +23,9 @@ type FormState = {
 };
 
 function App() {
+  const { member, setMember } = useMemberName();
+  const [isMemberSheetOpen, setIsMemberSheetOpen] = useState(false);
+
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(new Date()));
   const [presets, setPresets] = useState<MealPreset[]>([]);
   const [meals, setMeals] = useState<Meal[]>([]);
@@ -207,9 +212,11 @@ function App() {
     <main>
       <WeekHeader
         weekStart={weekStart}
+        member={member}
         onPrevWeek={() => setWeekStart((prev) => addDays(prev, -7))}
         onNextWeek={() => setWeekStart((prev) => addDays(prev, 7))}
         onGoToday={() => setWeekStart(getWeekStart(new Date()))}
+        onOpenMemberPicker={() => setIsMemberSheetOpen(true)}
       />
 
       <div className="sync-bar" aria-live="polite">
@@ -281,8 +288,17 @@ function App() {
           date={formState.date}
           presets={presets}
           initialMeal={formState.initialMeal}
+          defaultAuthor={member ?? ''}
           onClose={() => !isSaving && setFormState(null)}
           onSave={handleSaveMeal}
+        />
+      )}
+
+      {isMemberSheetOpen && (
+        <MemberPickerSheet
+          selectedMember={member}
+          onSelect={setMember}
+          onClose={() => setIsMemberSheetOpen(false)}
         />
       )}
 

@@ -7,6 +7,7 @@ type MealFormSheetProps = {
   date: string;
   presets: MealPreset[];
   initialMeal?: Meal | null;
+  defaultAuthor?: string;
   onClose: () => void;
   onSave: (draft: MealDraft, existingId?: string) => void;
 };
@@ -52,6 +53,7 @@ export function MealFormSheet({
   date,
   presets,
   initialMeal,
+  defaultAuthor = '',
   onClose,
   onSave,
 }: MealFormSheetProps) {
@@ -75,6 +77,7 @@ export function MealFormSheet({
   const [customSide, setCustomSide] = useState('');
   const [note, setNote] = useState(parsed.note);
   const [updatedBy, setUpdatedBy] = useState(() => {
+    if (defaultAuthor) return defaultAuthor;
     if (initialMeal?.updated_by) return initialMeal.updated_by;
     try {
       return localStorage.getItem(LAST_AUTHOR_KEY) ?? '';
@@ -368,7 +371,7 @@ export function MealFormSheet({
           <input
             type="text"
             className="input"
-            placeholder="np. Tomasz, Mama"
+            placeholder="np. Tomasz, Paulina"
             value={updatedBy}
             onChange={(e) => setUpdatedBy(e.target.value)}
           />

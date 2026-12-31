@@ -1,7 +1,11 @@
 import { formatWeekRange } from '../lib/dateUtils';
 import { getMemberInitial, type FamilyMember } from '../lib/members';
 
+export type AppTab = 'week' | 'stats';
+
 type WeekHeaderProps = {
+  activeTab: AppTab;
+  onTabChange: (tab: AppTab) => void;
   weekStart: Date;
   member: FamilyMember | null;
   onPrevWeek: () => void;
@@ -11,6 +15,8 @@ type WeekHeaderProps = {
 };
 
 export function WeekHeader({
+  activeTab,
+  onTabChange,
   weekStart,
   member,
   onPrevWeek,
@@ -23,13 +29,15 @@ export function WeekHeader({
       <div className="week-header__top">
         <h1 className="week-header__title">Co na obiad</h1>
         <div className="week-header__actions">
-          <button
-            type="button"
-            className="btn-today"
-            onClick={onGoToday}
-          >
-            Dziś
-          </button>
+          {activeTab === 'week' && (
+            <button
+              type="button"
+              className="btn-today"
+              onClick={onGoToday}
+            >
+              Dziś
+            </button>
+          )}
           <button
             type="button"
             className={`member-avatar ${member ? 'member-avatar--selected' : ''}`}
@@ -46,25 +54,48 @@ export function WeekHeader({
         </div>
       </div>
 
-      <div className="week-nav">
+      <div className="tab-switcher" role="tablist" aria-label="Widok aplikacji">
         <button
           type="button"
-          className="btn-nav"
-          onClick={onPrevWeek}
-          aria-label="Poprzedni tydzień"
+          role="tab"
+          aria-selected={activeTab === 'week'}
+          className={`tab-btn ${activeTab === 'week' ? 'tab-btn--active' : ''}`}
+          onClick={() => onTabChange('week')}
         >
-          ←
+          Tydzień
         </button>
-        <span className="week-nav__range">{formatWeekRange(weekStart)}</span>
         <button
           type="button"
-          className="btn-nav"
-          onClick={onNextWeek}
-          aria-label="Następny tydzień"
+          role="tab"
+          aria-selected={activeTab === 'stats'}
+          className={`tab-btn ${activeTab === 'stats' ? 'tab-btn--active' : ''}`}
+          onClick={() => onTabChange('stats')}
         >
-          →
+          Statystyki
         </button>
       </div>
+
+      {activeTab === 'week' && (
+        <div className="week-nav">
+          <button
+            type="button"
+            className="btn-nav"
+            onClick={onPrevWeek}
+            aria-label="Poprzedni tydzień"
+          >
+            ←
+          </button>
+          <span className="week-nav__range">{formatWeekRange(weekStart)}</span>
+          <button
+            type="button"
+            className="btn-nav"
+            onClick={onNextWeek}
+            aria-label="Następny tydzień"
+          >
+            →
+          </button>
+        </div>
+      )}
     </header>
   );
 }

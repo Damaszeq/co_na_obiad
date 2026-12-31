@@ -3,7 +3,8 @@ import { DayCard } from './components/DayCard';
 import { MealDetailsSheet } from './components/MealDetailsSheet';
 import { MealFormSheet } from './components/MealFormSheet';
 import { MemberPickerSheet } from './components/MemberPickerSheet';
-import { WeekHeader } from './components/WeekHeader';
+import { StatsView } from './components/StatsView';
+import { WeekHeader, type AppTab } from './components/WeekHeader';
 import { useMealsResync } from './hooks/useMealResync';
 import { useMealsRealtime } from './hooks/useMealsRealtime';
 import { useMemberName } from './hooks/useMemberName';
@@ -45,6 +46,7 @@ function resolveMealPhoto(
 
 function App() {
   const { member, setMember } = useMemberName();
+  const [activeTab, setActiveTab] = useState<AppTab>('week');
   const [isMemberSheetOpen, setIsMemberSheetOpen] = useState(false);
 
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(new Date()));
@@ -169,7 +171,7 @@ function App() {
   }, [loadMeals]);
 
   useEffect(() => {
-    if (isLoadingMeals) return;
+    if (activeTab !== 'week' || isLoadingMeals) return;
 
     const todayEl = document.getElementById('today-card');
     if (!todayEl) return;
@@ -179,7 +181,7 @@ function App() {
     }, 50);
 
     return () => window.clearTimeout(timer);
-  }, [isLoadingMeals, weekStart]);
+  }, [activeTab, isLoadingMeals, weekStart]);
 
   useMealsResync({
     onResync: () => {
@@ -274,6 +276,8 @@ function App() {
   return (
     <main>
       <WeekHeader
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
         weekStart={weekStart}
         member={member}
         onPrevWeek={() => setWeekStart((prev) => addDays(prev, -7))}
@@ -282,64 +286,74 @@ function App() {
         onOpenMemberPicker={() => setIsMemberSheetOpen(true)}
       />
 
-      <div className="sync-bar" aria-live="polite">
-        <span
-          className={`sync-dot ${
-            isOffline ? 'sync-dot--offline' : isSyncing ? 'sync-dot--syncing' : 'sync-dot--ok'
-          }`}
-        />
-        <span>
-          {isOffline
-            ? 'Brak połączenia — pokazuję ostatni stan'
-            : isSyncing
-              ? 'Synchronizacja...'
-              : lastSyncedAt
-                ? `Zaktualizowano ${lastSyncedAt.toLocaleTimeString('pl-PL', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}`
-                : 'Gotowe'}
-        </span>
-      </div>
+      {activeTab === 'week' ? (
+        <>
+          <div className="sync-bar" aria-live="polite">
+            <span
+              className={`sync-dot ${
+                isOffline ? 'sync-dot--offline' : isSyncing ? 'sync-dot--syncing' : 'sync-dot--ok'
+              }`}
+            />
+            <span>
+              {isOffline
+                ? 'Brak połączenia — pokazuję ostatni stan'
+                : isSyncing
+                  ? 'Synchronizacja...'
+                  : lastSyncedAt
+                    ? `Zaktualizowano ${lastSyncedAt.toLocaleTimeString('pl-PL', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}`
+                    : 'Gotowe'}
+            </span>
+          </div>
 
-      {error && (
-        <div className="error-banner" role="alert">
-          <span>{error}</span>
-          <button
-            type="button"
-            className="error-banner__btn"
-            onClick={() => {
-              setError(null);
-              void loadMeals();
-            }}
-          >
-            Ponów
-          </button>
-        </div>
-      )}
+          {error && (
+            <div className="error-banner" role="alert">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="error-banner__btn"
+                onClick={() => {
+                  setError(null);
+                  void loadMeals();
+                }}
+              >
+                Ponów
+              </button>
+            </div>
+          )}
 
-      {isLoadingMeals ? (
-        <p className="status-text">Ładowanie obiadów...</p>
+          {isLoadingMeals ? (
+            <p className="status-text">Ładowanie obiadów...</p>
+          ) : (
+            <section className="week-list" aria-label="Plan obiadów na tydzień">
+              {weekDates.map((date) => {
+                const meal = mealsByDate.get(date);
+                const photoUrl = meal ? resolveMealPhoto(meal, presetByTitle).url : null;
+
+                return (
+                  <DayCard
+                    key={date}
+                    date={date}
+                    meal={meal}
+                    photoUrl={photoUrl}
+                    onSelectMeal={(selected) => setSelectedMeal(selected)}
+                    onAddMeal={(targetDate) =>
+                      setFormState({ date: targetDate, initialMeal: null })
+                    }
+                  />
+                );
+              })}
+            </section>
+          )}
+
+          {isLoadingPresets && !isLoadingMeals && (
+            <p className="status-text status-text--subtle">Ładowanie listy dań...</p>
+          )}
+        </>
       ) : (
-        <section className="week-list" aria-label="Plan obiadów na tydzień">
-          {weekDates.map((date) => {
-            const meal = mealsByDate.get(date);
-            const photoUrl = meal ? resolveMealPhoto(meal, presetByTitle).url : null;
-
-            return (
-              <DayCard
-                key={date}
-                date={date}
-                meal={meal}
-                photoUrl={photoUrl}
-                onSelectMeal={(selected) => setSelectedMeal(selected)}
-                onAddMeal={(targetDate) =>
-                  setFormState({ date: targetDate, initialMeal: null })
-                }
-              />
-            );
-          })}
-        </section>
+        <StatsView presets={presets} />
       )}
 
       {selectedMeal && (
@@ -374,10 +388,6 @@ function App() {
           onSelect={setMember}
           onClose={() => setIsMemberSheetOpen(false)}
         />
-      )}
-
-      {isLoadingPresets && !isLoadingMeals && (
-        <p className="status-text status-text--subtle">Ładowanie listy dań...</p>
       )}
     </main>
   );

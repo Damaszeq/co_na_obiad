@@ -361,11 +361,11 @@ export function MealFormSheet({
                 alt="Podgląd zdjęcia obiadu"
                 className="form-photo-preview__img"
               />
-              {activePhotoSource && (
-                <span className="sheet__photo-badge">
-                  Zdjęcie {activePhotoSource}
-                </span>
-              )}
+              <div className="form-photo-preview__meta">
+                {activePhotoSource && (
+                  <span className="sheet__photo-badge">Zdjęcie {activePhotoSource}</span>
+                )}
+              </div>
             </div>
           )}
 

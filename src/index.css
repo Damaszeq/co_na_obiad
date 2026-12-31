@@ -705,21 +705,30 @@ body {
 
 .sheet__photo-wrap,
 .form-photo-preview {
-  position: relative;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background-color: rgba(15, 23, 42, 0.55);
 }
 
 .sheet__photo,
 .form-photo-preview__img {
   display: block;
-  width: 100%;
-  height: auto;
-  max-height: 360px;
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
+  border-radius: 8px;
   object-fit: contain;
-  background-color: rgba(15, 23, 42, 0.55);
+  background-color: rgba(2, 6, 23, 0.65);
+}
+
+.form-photo-preview__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .week-list {

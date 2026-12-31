@@ -1,21 +1,24 @@
+import { deleteMealPhotos } from './mealPhotosApi';
 import { supabase } from './supabase';
 import type { Meal, MealDraft, MealPreset } from '../types/meal';
+
+const MEAL_SELECT =
+  'id, date, approx_time, title, details, updated_by, updated_at, photo_path, use_preset_photo';
+
+const PRESET_SELECT =
+  'id, title, optional_sides, photo_path, created_at';
 
 export async function fetchMealPresets(): Promise<MealPreset[]> {
   const { data, error } = await supabase
     .from('meal_presets')
-    .select('id, title, optional_sides')
+    .select(PRESET_SELECT)
     .order('title', { ascending: true });
 
   if (error) {
     throw new Error(`Nie udało się pobrać listy dań: ${error.message}`);
   }
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    optional_sides: Array.isArray(row.optional_sides) ? row.optional_sides : [],
-  }));
+  return (data ?? []) as MealPreset[];
 }
 
 export async function fetchMealsForRange(
@@ -24,7 +27,7 @@ export async function fetchMealsForRange(
 ): Promise<Meal[]> {
   const { data, error } = await supabase
     .from('meals')
-    .select('id, date, approx_time, title, details, updated_by, updated_at')
+    .select(MEAL_SELECT)
     .gte('date', fromIso)
     .lte('date', toIso)
     .order('date', { ascending: true });
@@ -33,54 +36,78 @@ export async function fetchMealsForRange(
     throw new Error(`Nie udało się pobrać obiadów: ${error.message}`);
   }
 
-  return data ?? [];
+  return (data ?? []) as Meal[];
 }
 
 export async function createMeal(draft: MealDraft): Promise<Meal> {
+  const payload = {
+    date: draft.date,
+    approx_time: draft.approx_time,
+    title: draft.title,
+    details: draft.details,
+    updated_by: draft.updated_by,
+    photo_path: draft.photo_path ?? null,
+    use_preset_photo: draft.use_preset_photo ?? true,
+  };
+
   const { data, error } = await supabase
     .from('meals')
-    .insert({
-      date: draft.date,
-      approx_time: draft.approx_time.trim() || 'ok. 15:00',
-      title: draft.title.trim(),
-      details: draft.details,
-      updated_by: (draft.updated_by ?? '').trim(),
-    })
-    .select('id, date, approx_time, title, details, updated_by, updated_at')
+    .upsert(payload, { onConflict: 'date' })
+    .select(MEAL_SELECT)
     .single();
 
   if (error) {
     throw new Error(`Nie udało się zapisać obiadu: ${error.message}`);
   }
 
-  return data;
+  return data as Meal;
 }
 
 export async function updateMeal(id: string, draft: MealDraft): Promise<Meal> {
+  const payload = {
+    date: draft.date,
+    approx_time: draft.approx_time,
+    title: draft.title,
+    details: draft.details,
+    updated_by: draft.updated_by,
+    photo_path: draft.photo_path ?? null,
+    use_preset_photo: draft.use_preset_photo ?? true,
+  };
+
   const { data, error } = await supabase
     .from('meals')
-    .update({
-      date: draft.date,
-      approx_time: draft.approx_time.trim() || 'ok. 15:00',
-      title: draft.title.trim(),
-      details: draft.details,
-      updated_by: (draft.updated_by ?? '').trim(),
-    })
+    .update(payload)
     .eq('id', id)
-    .select('id, date, approx_time, title, details, updated_by, updated_at')
+    .select(MEAL_SELECT)
     .single();
 
   if (error) {
     throw new Error(`Nie udało się zaktualizować obiadu: ${error.message}`);
   }
 
-  return data;
+  return data as Meal;
 }
 
-export async function deleteMeal(id: string): Promise<void> {
+export async function deleteMeal(
+  id: string,
+  options?: { photoPath?: string | null; presetPhotoPaths?: string[] }
+): Promise<void> {
   const { error } = await supabase.from('meals').delete().eq('id', id);
 
   if (error) {
     throw new Error(`Nie udało się usunąć obiadu: ${error.message}`);
+  }
+
+  const photoPath = options?.photoPath?.trim();
+  const sharedPaths = new Set(
+    (options?.presetPhotoPaths ?? []).map((p) => p?.trim()).filter(Boolean)
+  );
+
+  if (photoPath && !sharedPaths.has(photoPath)) {
+    try {
+      await deleteMealPhotos([photoPath]);
+    } catch {
+      // Nie blokuj usunięcia rekordu, jeśli sprzątanie Storage się nie powiedzie
+    }
   }
 }

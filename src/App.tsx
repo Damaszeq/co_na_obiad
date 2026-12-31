@@ -8,6 +8,7 @@ import { useMealsResync } from './hooks/useMealResync';
 import { useMealsRealtime } from './hooks/useMealsRealtime';
 import { useMemberName } from './hooks/useMemberName';
 import { addDays, getWeekDates, getWeekStart } from './lib/dateUtils';
+import { getMealPhotoUrl } from './lib/mealPhotosApi';
 import {
   createMeal,
   deleteMeal,
@@ -21,6 +22,26 @@ type FormState = {
   date: string;
   initialMeal?: Meal | null;
 };
+
+function resolveMealPhoto(
+  meal: Meal,
+  presetByTitle: Map<string, MealPreset>
+): { url: string | null; source: 'własne' | 'z presetu' | null } {
+  const ownPath = meal.photo_path?.trim();
+  if (ownPath) {
+    return { url: getMealPhotoUrl(ownPath), source: 'własne' };
+  }
+
+  const usePreset = meal.use_preset_photo ?? true;
+  if (usePreset) {
+    const presetPath = presetByTitle.get(meal.title)?.photo_path?.trim();
+    if (presetPath) {
+      return { url: getMealPhotoUrl(presetPath), source: 'z presetu' };
+    }
+  }
+
+  return { url: null, source: null };
+}
 
 function App() {
   const { member, setMember } = useMemberName();
@@ -53,6 +74,22 @@ function App() {
     }
     return map;
   }, [meals]);
+
+  const presetByTitle = useMemo(() => {
+    const map = new Map<string, MealPreset>();
+    for (const preset of presets) {
+      map.set(preset.title, preset);
+    }
+    return map;
+  }, [presets]);
+
+  const presetPhotoPaths = useMemo(
+    () =>
+      presets
+        .map((p) => p.photo_path?.trim())
+        .filter((p): p is string => Boolean(p)),
+    [presets]
+  );
 
   const loadMeals = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -191,15 +228,18 @@ function App() {
     }
   };
 
-  const handleDeleteMeal = async (mealId: string) => {
+  const handleDeleteMeal = async (meal: Meal) => {
     if (isSaving) return;
     setIsSaving(true);
     setError(null);
 
     try {
-      await deleteMeal(mealId);
-      setMeals((prev) => prev.filter((m) => m.id !== mealId));
-      setSelectedMeal((prev) => (prev?.id === mealId ? null : prev));
+      await deleteMeal(meal.id, {
+        photoPath: meal.photo_path,
+        presetPhotoPaths,
+      });
+      setMeals((prev) => prev.filter((m) => m.id !== meal.id));
+      setSelectedMeal((prev) => (prev?.id === meal.id ? null : prev));
       setLastSyncedAt(new Date());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się usunąć obiadu.');
@@ -207,6 +247,10 @@ function App() {
       setIsSaving(false);
     }
   };
+
+  const selectedMealPhoto = selectedMeal
+    ? resolveMealPhoto(selectedMeal, presetByTitle)
+    : null;
 
   return (
     <main>
@@ -259,21 +303,31 @@ function App() {
         <p className="status-text">Ładowanie obiadów...</p>
       ) : (
         <section className="week-list" aria-label="Plan obiadów na tydzień">
-          {weekDates.map((date) => (
-            <DayCard
-              key={date}
-              date={date}
-              meal={mealsByDate.get(date)}
-              onSelectMeal={(meal) => setSelectedMeal(meal)}
-              onAddMeal={(targetDate) => setFormState({ date: targetDate, initialMeal: null })}
-            />
-          ))}
+          {weekDates.map((date) => {
+            const meal = mealsByDate.get(date);
+            const photoUrl = meal ? resolveMealPhoto(meal, presetByTitle).url : null;
+
+            return (
+              <DayCard
+                key={date}
+                date={date}
+                meal={meal}
+                photoUrl={photoUrl}
+                onSelectMeal={(selected) => setSelectedMeal(selected)}
+                onAddMeal={(targetDate) =>
+                  setFormState({ date: targetDate, initialMeal: null })
+                }
+              />
+            );
+          })}
         </section>
       )}
 
       {selectedMeal && (
         <MealDetailsSheet
           meal={selectedMeal}
+          photoUrl={selectedMealPhoto?.url}
+          photoSourceLabel={selectedMealPhoto?.source}
           onClose={() => !isSaving && setSelectedMeal(null)}
           onEdit={(meal) => {
             setSelectedMeal(null);

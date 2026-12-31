@@ -4,6 +4,7 @@ import type { Meal } from '../types/meal';
 type DayCardProps = {
   date: string;
   meal: Meal | undefined;
+  photoUrl?: string | null;
   onSelectMeal: (meal: Meal) => void;
   onAddMeal: (date: string) => void;
 };
@@ -41,10 +42,17 @@ function getTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function DayCard({ date, meal, onSelectMeal, onAddMeal }: DayCardProps) {
+export function DayCard({
+  date,
+  meal,
+  photoUrl,
+  onSelectMeal,
+  onAddMeal,
+}: DayCardProps) {
   const { badge, label, isToday } = formatDayLabel(date);
   const isPast = date < getTodayIso();
   const parsed = meal?.details ? parseMealDetails(meal.details) : null;
+  const showTodayThumb = Boolean(isToday && meal && photoUrl);
 
   return (
     <article
@@ -71,19 +79,34 @@ export function DayCard({ date, meal, onSelectMeal, onAddMeal }: DayCardProps) {
           className="day-card__meal-btn"
           onClick={() => onSelectMeal(meal)}
         >
-          <h2 className="day-card__title">{meal.title}</h2>
+          <div className="day-card__body">
+            {showTodayThumb && photoUrl && (
+              <img
+                src={photoUrl}
+                alt={meal.title}
+                className="day-card__thumb"
+                loading="lazy"
+              />
+            )}
 
-          {parsed && parsed.sides.length > 0 && (
-            <div className="day-card__sides">
-              {parsed.sides.map((side) => (
-                <span key={side} className="side-pill">
-                  {side}
-                </span>
-              ))}
+            <div className="day-card__content">
+              <h2 className="day-card__title">{meal.title}</h2>
+
+              {parsed && parsed.sides.length > 0 && (
+                <div className="day-card__sides">
+                  {parsed.sides.map((side) => (
+                    <span key={side} className="side-pill">
+                      {side}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {parsed?.note && (
+                <p className="day-card__details">{parsed.note}</p>
+              )}
             </div>
-          )}
-
-          {parsed?.note && <p className="day-card__details">{parsed.note}</p>}
+          </div>
         </button>
       ) : (
         <button

@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDayLabel } from '../lib/dateUtils';
 import { buildMealDetails, FALLBACK_SIDES } from '../lib/mealDetails';
+import {
+  deleteMealPhotos,
+  getMealPhotoUrl,
+  uploadMealPhoto,
+} from '../lib/mealPhotosApi';
 import type { Meal, MealDraft, MealPreset } from '../types/meal';
 
 type MealFormSheetProps = {
@@ -62,6 +67,8 @@ export function MealFormSheet({
     [initialMeal]
   );
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [query, setQuery] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {
     if (!initialMeal) return presets[0]?.id ?? '';
@@ -85,6 +92,22 @@ export function MealFormSheet({
       return '';
     }
   });
+
+  // Stan zdjęć
+  const originalMealPhotoPath = initialMeal?.photo_path ?? null;
+  const [mealPhotoPath, setMealPhotoPath] = useState<string | null>(
+    originalMealPhotoPath
+  );
+  const [usePresetPhoto, setUsePresetPhoto] = useState<boolean>(
+    initialMeal?.use_preset_photo ?? true
+  );
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [uploadedPathsThisSession, setUploadedPathsThisSession] = useState<string[]>(
+    []
+  );
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -94,6 +117,12 @@ export function MealFormSheet({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    };
+  }, [pendingPreviewUrl]);
 
   const filteredPresets = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -106,6 +135,17 @@ export function MealFormSheet({
   const availableSides = isCustomDish
     ? [...FALLBACK_SIDES]
     : activePreset?.optional_sides ?? [];
+
+  const presetPhotoUrl = usePresetPhoto
+    ? getMealPhotoUrl(activePreset?.photo_path)
+    : null;
+  const customPhotoUrl = getMealPhotoUrl(mealPhotoPath);
+  const activePreviewUrl = pendingPreviewUrl ?? customPhotoUrl ?? presetPhotoUrl;
+  const activePhotoSource = pendingPreviewUrl || customPhotoUrl
+    ? 'własne'
+    : presetPhotoUrl
+      ? 'z presetu'
+      : null;
 
   const { label, badge } = formatDayLabel(date);
 
@@ -138,7 +178,38 @@ export function MealFormSheet({
     setError(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setPendingFile(file);
+    setPendingPreviewUrl(URL.createObjectURL(file));
+    setUsePresetPhoto(false);
+    setError(null);
+  };
+
+  const handleRevertToPreset = () => {
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setPendingFile(null);
+    setPendingPreviewUrl(null);
+    setMealPhotoPath(null);
+    setUsePresetPhoto(true);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setError(null);
+  };
+
+  const handleRemovePhoto = () => {
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setPendingFile(null);
+    setPendingPreviewUrl(null);
+    setMealPhotoPath(null);
+    setUsePresetPhoto(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setError(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const finalTitle = (isCustomDish ? customTitle : activePreset?.title ?? '').trim();
@@ -161,6 +232,24 @@ export function MealFormSheet({
       return;
     }
 
+    let finalPhotoPath = mealPhotoPath;
+
+    if (pendingFile) {
+      setIsUploadingPhoto(true);
+      setError(null);
+      try {
+        const uploadedPath = await uploadMealPhoto('meals', date, pendingFile);
+        finalPhotoPath = uploadedPath;
+        setUploadedPathsThisSession((prev) => [...prev, uploadedPath]);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Nie udało się wysłać zdjęcia.');
+        setIsUploadingPhoto(false);
+        return;
+      } finally {
+        setIsUploadingPhoto(false);
+      }
+    }
+
     const author = updatedBy.trim();
     if (author) {
       try {
@@ -170,6 +259,21 @@ export function MealFormSheet({
       }
     }
 
+    const presetPhotoPaths = new Set(
+      presets.map((p) => p.photo_path?.trim()).filter(Boolean)
+    );
+    const stalePaths = [
+      originalMealPhotoPath,
+      ...uploadedPathsThisSession,
+    ].filter(
+      (p): p is string =>
+        typeof p === 'string' && p !== finalPhotoPath && !presetPhotoPaths.has(p)
+    );
+
+    if (stalePaths.length > 0) {
+      void deleteMealPhotos(stalePaths).catch(() => {});
+    }
+
     onSave(
       {
         date,
@@ -177,6 +281,8 @@ export function MealFormSheet({
         title: finalTitle,
         details: built.details,
         updated_by: author,
+        photo_path: finalPhotoPath,
+        use_preset_photo: finalPhotoPath ? false : usePresetPhoto,
       },
       initialMeal?.id
     );
@@ -209,6 +315,69 @@ export function MealFormSheet({
         <h2 className="sheet__title">
           {initialMeal ? 'Edytuj obiad' : 'Zaplanuj obiad'}
         </h2>
+
+        <div className="field">
+          <span className="field__label">Zdjęcie obiadu</span>
+          {activePreviewUrl && (
+            <div className="form-photo-preview">
+              <img
+                src={activePreviewUrl}
+                alt="Podgląd zdjęcia obiadu"
+                className="form-photo-preview__img"
+              />
+              {activePhotoSource && (
+                <span className="sheet__photo-badge">
+                  Zdjęcie {activePhotoSource}
+                </span>
+              )}
+            </div>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={handleFileChange}
+          />
+
+          <div className="photo-actions">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={isUploadingPhoto}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {isUploadingPhoto
+                ? 'Wysyłanie...'
+                : activePreviewUrl
+                  ? 'Podmień zdjęcie'
+                  : 'Dodaj zdjęcie'}
+            </button>
+
+            {activePreset?.photo_path && !usePresetPhoto && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={isUploadingPhoto}
+                onClick={handleRevertToPreset}
+              >
+                Wróć do presetu
+              </button>
+            )}
+
+            {activePreviewUrl && (
+              <button
+                type="button"
+                className="btn-danger-outline"
+                disabled={isUploadingPhoto}
+                onClick={handleRemovePhoto}
+              >
+                Usuń zdjęcie
+              </button>
+            )}
+          </div>
+        </div>
 
         <label className="field">
           <span className="field__label">Szukaj dania</span>
@@ -383,7 +552,11 @@ export function MealFormSheet({
           <button type="button" className="btn-secondary" onClick={onClose}>
             Anuluj
           </button>
-          <button type="submit" className="btn-primary">
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={isUploadingPhoto}
+          >
             Zapisz
           </button>
         </div>

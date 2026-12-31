@@ -168,6 +168,19 @@ function App() {
     void loadMeals();
   }, [loadMeals]);
 
+  useEffect(() => {
+    if (isLoadingMeals) return;
+
+    const todayEl = document.getElementById('today-card');
+    if (!todayEl) return;
+
+    const timer = window.setTimeout(() => {
+      todayEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+
+    return () => window.clearTimeout(timer);
+  }, [isLoadingMeals, weekStart]);
+
   useMealsResync({
     onResync: () => {
       void loadMeals({ silent: true });

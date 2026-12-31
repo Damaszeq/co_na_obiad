@@ -52,10 +52,11 @@ export function DayCard({
   const { badge, label, isToday } = formatDayLabel(date);
   const isPast = date < getTodayIso();
   const parsed = meal?.details ? parseMealDetails(meal.details) : null;
-  const showTodayThumb = Boolean(isToday && meal && photoUrl);
+  const showThumb = Boolean(meal && photoUrl);
 
   return (
     <article
+      id={isToday ? 'today-card' : undefined}
       className={`day-card ${isToday ? 'day-card--today' : ''} ${
         isPast ? 'day-card--past' : ''
       }`}
@@ -80,7 +81,7 @@ export function DayCard({
           onClick={() => onSelectMeal(meal)}
         >
           <div className="day-card__body">
-            {showTodayThumb && photoUrl && (
+            {showThumb && photoUrl && (
               <img
                 src={photoUrl}
                 alt={meal.title}

@@ -6,6 +6,7 @@ import {
   getMealPhotoUrl,
   uploadMealPhoto,
 } from '../lib/mealPhotosApi';
+import { setMealPresetPhoto } from '../lib/mealsApi';
 import type { Meal, MealDraft, MealPreset } from '../types/meal';
 
 type MealFormSheetProps = {
@@ -15,6 +16,7 @@ type MealFormSheetProps = {
   defaultAuthor?: string;
   onClose: () => void;
   onSave: (draft: MealDraft, existingId?: string) => void;
+  onPresetUpdated?: (preset: MealPreset) => void;
 };
 
 const QUICK_TIMES = ['ok. 14:30', 'ok. 15:00', '15:30–16:00', 'ok. 17:00'];
@@ -61,6 +63,7 @@ export function MealFormSheet({
   defaultAuthor = '',
   onClose,
   onSave,
+  onPresetUpdated,
 }: MealFormSheetProps) {
   const parsed = useMemo(
     () => (initialMeal ? parseInitialDetails(initialMeal.details) : { sides: [], note: '' }),
@@ -141,11 +144,15 @@ export function MealFormSheet({
     : null;
   const customPhotoUrl = getMealPhotoUrl(mealPhotoPath);
   const activePreviewUrl = pendingPreviewUrl ?? customPhotoUrl ?? presetPhotoUrl;
-  const activePhotoSource = pendingPreviewUrl || customPhotoUrl
-    ? 'własne'
-    : presetPhotoUrl
-      ? 'z presetu'
-      : null;
+  const activePhotoSource = pendingPreviewUrl
+    ? isCustomDish
+      ? 'własne'
+      : 'z presetu (po zapisie)'
+    : customPhotoUrl
+      ? 'własne'
+      : presetPhotoUrl
+        ? 'z presetu'
+        : null;
 
   const { label, badge } = formatDayLabel(date);
 
@@ -154,6 +161,11 @@ export function MealFormSheet({
     setCustomTitle('');
     setSelectedSides([]);
     setCustomSide('');
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setPendingFile(null);
+    setPendingPreviewUrl(null);
+    setMealPhotoPath(null);
+    setUsePresetPhoto(true);
     setError(null);
   };
 
@@ -185,7 +197,7 @@ export function MealFormSheet({
     if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
     setPendingFile(file);
     setPendingPreviewUrl(URL.createObjectURL(file));
-    setUsePresetPhoto(false);
+    setUsePresetPhoto(!isCustomDish);
     setError(null);
   };
 
@@ -232,15 +244,37 @@ export function MealFormSheet({
       return;
     }
 
+    const saveAsPresetDefault = Boolean(activePreset && !isCustomDish);
     let finalPhotoPath = mealPhotoPath;
+    let finalUsePresetPhoto = usePresetPhoto;
 
     if (pendingFile) {
       setIsUploadingPhoto(true);
       setError(null);
       try {
-        const uploadedPath = await uploadMealPhoto('meals', date, pendingFile);
-        finalPhotoPath = uploadedPath;
-        setUploadedPathsThisSession((prev) => [...prev, uploadedPath]);
+        if (saveAsPresetDefault && activePreset) {
+          const uploadedPresetPath = await uploadMealPhoto(
+            'presets',
+            activePreset.id,
+            pendingFile
+          );
+          setUploadedPathsThisSession((prev) => [...prev, uploadedPresetPath]);
+
+          const updatedPreset = await setMealPresetPhoto(
+            activePreset.id,
+            uploadedPresetPath,
+            activePreset.photo_path
+          );
+          onPresetUpdated?.(updatedPreset);
+
+          finalPhotoPath = null;
+          finalUsePresetPhoto = true;
+        } else {
+          const uploadedPath = await uploadMealPhoto('meals', date, pendingFile);
+          finalPhotoPath = uploadedPath;
+          finalUsePresetPhoto = false;
+          setUploadedPathsThisSession((prev) => [...prev, uploadedPath]);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Nie udało się wysłać zdjęcia.');
         setIsUploadingPhoto(false);
@@ -282,7 +316,7 @@ export function MealFormSheet({
         details: built.details,
         updated_by: author,
         photo_path: finalPhotoPath,
-        use_preset_photo: finalPhotoPath ? false : usePresetPhoto,
+        use_preset_photo: finalPhotoPath ? false : finalUsePresetPhoto,
       },
       initialMeal?.id
     );
@@ -317,7 +351,9 @@ export function MealFormSheet({
         </h2>
 
         <div className="field">
-          <span className="field__label">Zdjęcie obiadu</span>
+          <span className="field__label">
+            {isCustomDish ? 'Zdjęcie obiadu' : 'Zdjęcie dania (zapisuje się w presecie)'}
+          </span>
           {activePreviewUrl && (
             <div className="form-photo-preview">
               <img

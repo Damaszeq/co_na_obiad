@@ -24,12 +24,14 @@ export function WeekHeader({
   onGoToday,
   onOpenMemberPicker,
 }: WeekHeaderProps) {
+  const isStats = activeTab === 'stats';
+
   return (
     <header className="week-header">
       <div className="week-header__top">
         <h1 className="week-header__title">Co na obiad</h1>
         <div className="week-header__actions">
-          {activeTab === 'week' && (
+          {!isStats && (
             <button
               type="button"
               className="btn-today"
@@ -38,6 +40,33 @@ export function WeekHeader({
               Dziś
             </button>
           )}
+
+          <button
+            type="button"
+            className={`icon-btn ${isStats ? 'icon-btn--active' : ''}`}
+            onClick={() => onTabChange(isStats ? 'week' : 'stats')}
+            aria-pressed={isStats}
+            aria-label={isStats ? 'Wróć do planu tygodnia' : 'Otwórz statystyki'}
+            title={isStats ? 'Wróć do planu tygodnia' : 'Statystyki'}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 3v18h18" />
+              <path d="M7 16v-5" />
+              <path d="M12 16V7" />
+              <path d="M17 16v-8" />
+            </svg>
+          </button>
+
           <button
             type="button"
             className={`member-avatar ${member ? 'member-avatar--selected' : ''}`}
@@ -54,28 +83,7 @@ export function WeekHeader({
         </div>
       </div>
 
-      <div className="tab-switcher" role="tablist" aria-label="Widok aplikacji">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'week'}
-          className={`tab-btn ${activeTab === 'week' ? 'tab-btn--active' : ''}`}
-          onClick={() => onTabChange('week')}
-        >
-          Tydzień
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'stats'}
-          className={`tab-btn ${activeTab === 'stats' ? 'tab-btn--active' : ''}`}
-          onClick={() => onTabChange('stats')}
-        >
-          Statystyki
-        </button>
-      </div>
-
-      {activeTab === 'week' && (
+      {!isStats && (
         <div className="week-nav">
           <button
             type="button"

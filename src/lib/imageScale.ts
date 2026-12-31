@@ -1,9 +1,14 @@
-export const MEAL_PHOTO_SIZE = 800;
-export const MEAL_PHOTO_QUALITY = 0.82;
+export const MEAL_PHOTO_MAX_SIDE = 1200;
+export const MEAL_PHOTO_QUALITY = 0.85;
 
 async function loadImageSource(
   file: File
-): Promise<{ draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void; width: number; height: number; cleanup: () => void }> {
+): Promise<{
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}> {
   if (typeof createImageBitmap === 'function') {
     const bitmap = await createImageBitmap(file);
     return {
@@ -33,12 +38,12 @@ async function loadImageSource(
 }
 
 /**
- * Skaluje i kadruje zdjęcie do kwadratu (cover, wyśrodkowane)
- * oraz kompresuje je do JPEG, aby wszystkie pliki miały stały rozmiar.
+ * Skaluje zdjęcie proporcjonalnie (bez przycinania),
+ * tak aby dłuższy bok nie przekraczał maxSide.
  */
 export async function scaleImageToSquare(
   file: File,
-  size: number = MEAL_PHOTO_SIZE,
+  maxSide: number = MEAL_PHOTO_MAX_SIDE,
   quality: number = MEAL_PHOTO_QUALITY
 ): Promise<Blob> {
   if (!file.type.startsWith('image/')) {
@@ -48,9 +53,13 @@ export async function scaleImageToSquare(
   const source = await loadImageSource(file);
 
   try {
+    const ratio = Math.min(1, maxSide / Math.max(source.width, source.height));
+    const targetW = Math.round(source.width * ratio);
+    const targetH = Math.round(source.height * ratio);
+
     const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = targetW;
+    canvas.height = targetH;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) {
@@ -60,20 +69,9 @@ export async function scaleImageToSquare(
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    // Wypełnienie tła (np. dla PNG z przezroczystością)
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(0, 0, size, size);
-
-    const scale = Math.max(size / source.width, size / source.height);
-    const scaledW = source.width * scale;
-    const scaledH = source.height * scale;
-    const offsetX = (size - scaledW) / 2;
-    const offsetY = (size - scaledH) / 2;
-
-    ctx.save();
-    ctx.translate(offsetX, offsetY);
-    source.draw(ctx, scaledW, scaledH);
-    ctx.restore();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, targetW, targetH);
+    source.draw(ctx, targetW, targetH);
 
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', quality)

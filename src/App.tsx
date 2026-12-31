@@ -126,6 +126,12 @@ function App() {
     }
   }, []);
 
+  const handlePresetUpdated = useCallback((updatedPreset: MealPreset) => {
+    setPresets((prev) =>
+      prev.map((p) => (p.id === updatedPreset.id ? updatedPreset : p))
+    );
+  }, []);
+
   useEffect(() => {
     const updateOnlineStatus = () => setIsOffline(!navigator.onLine);
     window.addEventListener('online', updateOnlineStatus);
@@ -345,6 +351,7 @@ function App() {
           defaultAuthor={member ?? ''}
           onClose={() => !isSaving && setFormState(null)}
           onSave={handleSaveMeal}
+          onPresetUpdated={handlePresetUpdated}
         />
       )}
 

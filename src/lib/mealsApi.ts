@@ -111,3 +111,31 @@ export async function deleteMeal(
     }
   }
 }
+
+export async function setMealPresetPhoto(
+  presetId: string,
+  newPhotoPath: string | null,
+  previousPhotoPath?: string | null
+): Promise<MealPreset> {
+  const { data, error } = await supabase
+    .from('meal_presets')
+    .update({ photo_path: newPhotoPath })
+    .eq('id', presetId)
+    .select(PRESET_SELECT)
+    .single();
+
+  if (error) {
+    throw new Error(`Nie udało się zapisać zdjęcia presetu: ${error.message}`);
+  }
+
+  const prev = previousPhotoPath?.trim();
+  if (prev && prev !== newPhotoPath) {
+    try {
+      await deleteMealPhotos([prev]);
+    } catch {
+      // Nie blokuj zapisu presetu, jeśli sprzątanie Storage się nie powiedzie
+    }
+  }
+
+  return data as MealPreset;
+}

@@ -1033,3 +1033,31 @@ body {
 .day-card__date-group {
   flex-wrap: wrap;
 }
+
+
+.day-card {
+  position: relative;
+}
+
+.day-card--with-optout {
+  padding-right: 84px;
+}
+
+.optout-btn--centered {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  width: 58px;
+}
+
+.optout-btn--centered:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+.day-card__optout-note {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f87171;
+}

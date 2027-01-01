@@ -61,15 +61,16 @@ export function DayCard({
   const isPast = date < getTodayIso();
   const parsed = meal?.details ? parseMealDetails(meal.details) : null;
   const showThumb = Boolean(meal && photoUrl);
+  const optOutNames = optOuts.map((item) => item.member_name);
 
   return (
     <article
       id={isToday ? 'today-card' : undefined}
       className={`day-card ${isToday ? 'day-card--today' : ''} ${
         isPast ? 'day-card--past' : ''
-      }`}
+      } ${meal && !isPast ? 'day-card--with-optout' : ''}`}
     >
-<div className="day-card__top">
+      <div className="day-card__top">
         <div className="day-card__date-group">
           <span className="day-card__date">{label}</span>
           {badge && (
@@ -82,7 +83,7 @@ export function DayCard({
       </div>
 
       {meal ? (
-        <div className="day-card__meal-row">
+        <>
           <button
             type="button"
             className="day-card__meal-btn"
@@ -114,24 +115,22 @@ export function DayCard({
                 {parsed?.note && (
                   <p className="day-card__details">{parsed.note}</p>
                 )}
-
-                {optOuts.length > 0 && (
-                  <div className="day-card__optouts">
-                    {optOuts.map((item) => (
-                      <span key={item.id} className="optout-pill">
-                        Nie je: {item.member_name}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
           </button>
 
+          {optOutNames.length > 0 && (
+            <p className="day-card__optout-note">
+              Nie je: {optOutNames.join(', ')}
+            </p>
+          )}
+
           {!isPast && (
             <button
               type="button"
-              className={`optout-btn ${isOptedOutByMe ? 'optout-btn--active' : ''}`}
+              className={`optout-btn optout-btn--centered ${
+                isOptedOutByMe ? 'optout-btn--active' : ''
+              }`}
               disabled={isOptOutBusy}
               onClick={() => onToggleOptOut(date)}
               aria-pressed={isOptedOutByMe}
@@ -142,7 +141,7 @@ export function DayCard({
               <span className="optout-btn__label">Nie jem</span>
             </button>
           )}
-        </div>
+        </>
       ) : (
         <button
           type="button"

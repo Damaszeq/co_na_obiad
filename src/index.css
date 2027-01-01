@@ -1029,3 +1029,7 @@ body {
   color: #f87171;
   white-space: nowrap;
 }
+
+.day-card__date-group {
+  flex-wrap: wrap;
+}

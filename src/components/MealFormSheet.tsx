@@ -19,7 +19,7 @@ type MealFormSheetProps = {
   onPresetUpdated?: (preset: MealPreset) => void;
 };
 
-const QUICK_TIMES = ['ok. 14:30', 'ok. 15:00', '15:30–16:00', 'ok. 17:00'];
+const QUICK_TIMES = ['ok. 13:00', 'ok. 14:00', 'ok. 14:30','ok. 15:00', 'ok 16:00', 'ok. 17:00'];
 const LAST_AUTHOR_KEY = 'co-na-obiad:last-author';
 
 function parseInitialDetails(details: string): {

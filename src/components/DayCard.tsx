@@ -69,7 +69,7 @@ export function DayCard({
         isPast ? 'day-card--past' : ''
       }`}
     >
-      <div className="day-card__top">
+<div className="day-card__top">
         <div className="day-card__date-group">
           <span className="day-card__date">{label}</span>
           {badge && (
@@ -77,9 +77,8 @@ export function DayCard({
               {badge}
             </span>
           )}
+          {meal && <span className="day-card__time">{meal.approx_time}</span>}
         </div>
-
-        {meal && <span className="day-card__time">{meal.approx_time}</span>}
       </div>
 
       {meal ? (

@@ -5,12 +5,8 @@ import {
   getPeriodRange,
   type RankedItem,
   type StatsPeriod,
-}  from '../mealStats';
-import type { Meal, MealPreset } from '../types/meal';
-
-type StatsViewProps = {
-  presets: MealPreset[];
-};
+} from '../mealStats';
+import type { Meal } from '../types/meal';
 
 function RankedCard({
   title,
@@ -55,7 +51,7 @@ function RankedCard({
   );
 }
 
-export function StatsView({ presets }: StatsViewProps) {
+export function StatsView() {
   const now = new Date();
   const [period, setPeriod] = useState<StatsPeriod>('year');
   const [year, setYear] = useState<number>(now.getFullYear());
@@ -96,8 +92,8 @@ export function StatsView({ presets }: StatsViewProps) {
   }, [range.fromIso, range.toIso]);
 
   const stats = useMemo(
-    () => computeMealStats(meals, presets, range.totalDays),
-    [meals, presets, range.totalDays]
+    () => computeMealStats(meals, range.totalDays),
+    [meals, range.totalDays]
   );
 
   const handlePrev = () => {
@@ -203,14 +199,6 @@ export function StatsView({ presets }: StatsViewProps) {
               <span className="stats-kpi__value">{stats.longestStreak}</span>
               <span className="stats-kpi__label">Najdłuższa seria dni</span>
             </div>
-            <div className="stats-kpi">
-              <span className="stats-kpi__value">
-                {stats.customDishesPercent}%
-              </span>
-              <span className="stats-kpi__label">
-                Własne dania ({stats.customDishesCount})
-              </span>
-            </div>
           </section>
 
           <RankedCard
@@ -222,11 +210,6 @@ export function StatsView({ presets }: StatsViewProps) {
             title="Najczęstsze dodatki"
             emptyText="Brak wpisanych dodatków w tym okresie."
             items={stats.topSides}
-          />
-          <RankedCard
-            title="Aktywność domowników"
-            emptyText="Brak wpisów z podanym autorem."
-            items={stats.topAuthors}
           />
           <RankedCard
             title="Najczęstsze godziny"

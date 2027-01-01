@@ -804,8 +804,8 @@ body {
 }
 
 .stats-periods {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
@@ -815,7 +815,7 @@ body {
 
 .stats-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
 }
 
@@ -930,4 +930,9 @@ body {
   background-color: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.stats-periods .chip {
+  width: 100%;
+  padding: 0 10px;
 }

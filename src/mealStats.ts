@@ -13,11 +13,8 @@ export type MealStats = {
   totalDaysInRange: number | null;
   coveragePercent: number | null;
   longestStreak: number;
-  customDishesCount: number;
-  customDishesPercent: number;
   topDishes: RankedItem[];
   topSides: RankedItem[];
-  topAuthors: RankedItem[];
   topTimes: RankedItem[];
 };
 
@@ -132,37 +129,24 @@ function computeLongestStreak(dates: string[]): number {
 
 export function computeMealStats(
   meals: Meal[],
-  presets: MealPreset[],
   totalDaysInRange: number | null
 ): MealStats {
   const totalPlanned = meals.length;
-  const presetTitles = new Set(presets.map((p) => p.title.trim().toLowerCase()));
 
   const dishCounts = new Map<string, number>();
   const sideCounts = new Map<string, number>();
-  const authorCounts = new Map<string, number>();
   const timeCounts = new Map<string, number>();
-
-  let customDishesCount = 0;
 
   for (const meal of meals) {
     const title = meal.title.trim();
     if (title) {
       dishCounts.set(title, (dishCounts.get(title) ?? 0) + 1);
-      if (!presetTitles.has(title.toLowerCase())) {
-        customDishesCount += 1;
-      }
     }
 
     if (meal.details) {
       for (const side of parseSidesFromDetails(meal.details)) {
         sideCounts.set(side, (sideCounts.get(side) ?? 0) + 1);
       }
-    }
-
-    const author = meal.updated_by?.trim();
-    if (author) {
-      authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1);
     }
 
     const approxTime = meal.approx_time?.trim();
@@ -175,10 +159,6 @@ export function computeMealStats(
     (sum, v) => sum + v,
     0
   );
-  const totalAuthors = Array.from(authorCounts.values()).reduce(
-    (sum, v) => sum + v,
-    0
-  );
 
   return {
     totalPlanned,
@@ -188,12 +168,8 @@ export function computeMealStats(
         ? Math.min(100, Math.round((totalPlanned / totalDaysInRange) * 100))
         : null,
     longestStreak: computeLongestStreak(meals.map((m) => m.date)),
-    customDishesCount,
-    customDishesPercent:
-      totalPlanned > 0 ? Math.round((customDishesCount / totalPlanned) * 100) : 0,
     topDishes: toRankedList(dishCounts, totalPlanned, 10),
     topSides: toRankedList(sideCounts, totalSidesMentions, 8),
-    topAuthors: toRankedList(authorCounts, totalAuthors, 6),
     topTimes: toRankedList(timeCounts, totalPlanned, 6),
   };
 }

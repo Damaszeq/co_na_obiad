@@ -353,7 +353,7 @@ function App() {
           )}
         </>
       ) : (
-        <StatsView presets={presets} />
+        <StatsView />
       )}
 
       {selectedMeal && (

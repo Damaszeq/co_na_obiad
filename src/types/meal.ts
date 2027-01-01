@@ -27,3 +27,11 @@ export type MealDraft = {
   photo_path?: string | null;
   use_preset_photo?: boolean;
 };
+
+export type MealOptOut = {
+  id: string;
+  date: string;
+  member_name: string;
+  created_at: string;
+};
+

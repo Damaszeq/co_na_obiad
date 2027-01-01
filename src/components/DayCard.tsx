@@ -1,10 +1,14 @@
 import { formatDayLabel } from '../lib/dateUtils';
-import type { Meal } from '../types/meal';
+import type { Meal, MealOptOut } from '../types/meal';
 
 type DayCardProps = {
   date: string;
   meal: Meal | undefined;
   photoUrl?: string | null;
+  optOuts?: MealOptOut[];
+  isOptedOutByMe?: boolean;
+  isOptOutBusy?: boolean;
+  onToggleOptOut: (date: string) => void;
   onSelectMeal: (meal: Meal) => void;
   onAddMeal: (date: string) => void;
 };
@@ -46,6 +50,10 @@ export function DayCard({
   date,
   meal,
   photoUrl,
+  optOuts = [],
+  isOptedOutByMe = false,
+  isOptOutBusy = false,
+  onToggleOptOut,
   onSelectMeal,
   onAddMeal,
 }: DayCardProps) {
@@ -75,40 +83,67 @@ export function DayCard({
       </div>
 
       {meal ? (
-        <button
-          type="button"
-          className="day-card__meal-btn"
-          onClick={() => onSelectMeal(meal)}
-        >
-          <div className="day-card__body">
-            {showThumb && photoUrl && (
-              <img
-                src={photoUrl}
-                alt={meal.title}
-                className="day-card__thumb"
-                loading="lazy"
-              />
-            )}
-
-            <div className="day-card__content">
-              <h2 className="day-card__title">{meal.title}</h2>
-
-              {parsed && parsed.sides.length > 0 && (
-                <div className="day-card__sides">
-                  {parsed.sides.map((side) => (
-                    <span key={side} className="side-pill">
-                      {side}
-                    </span>
-                  ))}
-                </div>
+        <div className="day-card__meal-row">
+          <button
+            type="button"
+            className="day-card__meal-btn"
+            onClick={() => onSelectMeal(meal)}
+          >
+            <div className="day-card__body">
+              {showThumb && photoUrl && (
+                <img
+                  src={photoUrl}
+                  alt={meal.title}
+                  className="day-card__thumb"
+                  loading="lazy"
+                />
               )}
 
-              {parsed?.note && (
-                <p className="day-card__details">{parsed.note}</p>
-              )}
+              <div className="day-card__content">
+                <h2 className="day-card__title">{meal.title}</h2>
+
+                {parsed && parsed.sides.length > 0 && (
+                  <div className="day-card__sides">
+                    {parsed.sides.map((side) => (
+                      <span key={side} className="side-pill">
+                        {side}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {parsed?.note && (
+                  <p className="day-card__details">{parsed.note}</p>
+                )}
+
+                {optOuts.length > 0 && (
+                  <div className="day-card__optouts">
+                    {optOuts.map((item) => (
+                      <span key={item.id} className="optout-pill">
+                        Nie je: {item.member_name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </button>
+          </button>
+
+          {!isPast && (
+            <button
+              type="button"
+              className={`optout-btn ${isOptedOutByMe ? 'optout-btn--active' : ''}`}
+              disabled={isOptOutBusy}
+              onClick={() => onToggleOptOut(date)}
+              aria-pressed={isOptedOutByMe}
+              aria-label={isOptedOutByMe ? 'Cofnij „Nie jem”' : 'Zaznacz „Nie jem”'}
+              title={isOptedOutByMe ? 'Kliknij, aby cofnąć' : 'Nie jem dzisiaj'}
+            >
+              <span className="optout-btn__icon" aria-hidden="true">!</span>
+              <span className="optout-btn__label">Nie jem</span>
+            </button>
+          )}
+        </div>
       ) : (
         <button
           type="button"

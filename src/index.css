@@ -936,3 +936,96 @@ body {
   width: 100%;
   padding: 0 10px;
 }
+
+.day-card__meal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.day-card__meal-row .day-card__meal-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.optout-btn {
+  flex: 0 0 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background-color: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.15s ease,
+    border-color 0.15s ease, color 0.15s ease;
+}
+
+.optout-btn:active {
+  transform: scale(0.95);
+}
+
+.optout-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.optout-btn--active {
+  background-color: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+.optout-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background-color: currentColor;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.optout-btn:not(.optout-btn--active) .optout-btn__icon {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+.optout-btn--active .optout-btn__icon {
+  background-color: #ffffff;
+  color: #ef4444;
+}
+
+.optout-btn__label {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.day-card__optouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.optout-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f87171;
+  white-space: nowrap;
+}

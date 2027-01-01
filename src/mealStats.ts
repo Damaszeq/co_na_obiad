@@ -1,4 +1,4 @@
-import type { Meal, MealPreset } from './types/meal';
+import type { Meal, } from './types/meal';
 
 export type StatsPeriod = 'month' | 'year' | 'all';
 
